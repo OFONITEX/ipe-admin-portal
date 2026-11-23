@@ -3,8 +3,5 @@
   "name": "ipe-admin-portal",
   "compatibility_date": "2024-09-23",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "./out"
-  }
+  "pages_build_output_dir": "out"
 }
-
