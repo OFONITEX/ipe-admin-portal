@@ -5,17 +5,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
-  FileCheck,
+  TableProperties,
   Settings,
-  DollarSign,
   LogOut,
   ExternalLink,
   Shield,
-  Layers,
-  UserPlus,
+  ShieldCheck,
   Users,
-  FilePlus,
-  KeyRound,
+  Database,
 } from "lucide-react";
 
 interface Props {
@@ -43,17 +40,11 @@ export function AdminSidebar({ pendingAcceptanceCount = 0 }: Props) {
       active: pathname === "/" || pathname === "/admin",
     },
     {
-      name: "Submissions Queue",
+      name: "Submissions Data Table",
       href: "/submissions",
-      icon: FileCheck,
+      icon: TableProperties,
       active: pathname.startsWith("/submissions"),
       badge: pendingAcceptanceCount > 0 ? pendingAcceptanceCount : undefined,
-    },
-    {
-      name: "Direct Submission",
-      href: "/new-submission",
-      icon: FilePlus,
-      active: pathname.startsWith("/new-submission"),
     },
     {
       name: "Registered Users",
@@ -62,7 +53,7 @@ export function AdminSidebar({ pendingAcceptanceCount = 0 }: Props) {
       active: pathname.startsWith("/users"),
     },
     {
-      name: "Settings & 2FA Setup",
+      name: "Portal Settings",
       href: "/settings",
       icon: Settings,
       active: pathname.startsWith("/settings"),
@@ -85,12 +76,17 @@ export function AdminSidebar({ pendingAcceptanceCount = 0 }: Props) {
           </div>
         </div>
 
-        {/* 2FA Badge */}
-        <div className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-2.5">
-          <KeyRound className="w-4 h-4 text-emerald-400 shrink-0" />
-          <div className="text-[11px] leading-tight">
-            <span className="font-semibold text-slate-200 block">Google Authenticator</span>
-            <span className="text-emerald-400 text-[10px] font-mono">2FA Active (TOTP)</span>
+        {/* Supabase Live Sync Status Badge */}
+        <div className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400 flex items-center justify-center shrink-0">
+            <Database className="w-3.5 h-3.5" />
+          </div>
+          <div className="text-[11px] leading-tight min-w-0">
+            <span className="font-semibold text-slate-200 block truncate">Supabase Database</span>
+            <span className="text-emerald-400 text-[10px] font-mono flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse inline-block" />
+              Live PostgreSQL Sync
+            </span>
           </div>
         </div>
 

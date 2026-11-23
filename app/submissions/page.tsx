@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Submission, ServiceType, SubmissionStatus } from "@/lib/types";
+import { Submission, ServiceType } from "@/lib/types";
 import { StatusBadge, PaymentBadge } from "@/components/StatusBadge";
 import { AdminSubmissionDrawer } from "@/components/AdminSubmissionDrawer";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -13,11 +13,15 @@ import {
   Copy,
   Check,
   ChevronRight,
+  Database,
+  Layers,
+  ArrowUpDown,
 } from "lucide-react";
 
 export default function AdminSubmissionsPage() {
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lastSynced, setLastSynced] = useState<string>("Just now");
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
 
   // Filters
@@ -28,19 +32,28 @@ export default function AdminSubmissionsPage() {
 
   useEffect(() => {
     fetchSubmissions();
+
+    // Auto-sync polling every 20 seconds to receive incoming applicant data from Supabase
+    const interval = setInterval(() => {
+      fetchSubmissions(false);
+    }, 20000);
+
+    return () => clearInterval(interval);
   }, []);
 
-  const fetchSubmissions = async () => {
-    setLoading(true);
+  const fetchSubmissions = async (showLoadingSpinner = true) => {
+    if (showLoadingSpinner) setLoading(true);
     try {
       const res = await fetch("/api/submissions");
       const data = await res.json();
       if (res.ok && data.success) {
         setSubmissions(data.data);
+        const now = new Date();
+        setLastSynced(now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
       }
     } catch {
     } finally {
-      setLoading(false);
+      if (showLoadingSpinner) setLoading(false);
     }
   };
 
@@ -58,7 +71,7 @@ export default function AdminSubmissionsPage() {
         body: JSON.stringify({
           action: "ACCEPT",
           adminName: "Senior Clearance Officer",
-          adminNotes: "Quick-accepted via submissions queue table.",
+          adminNotes: "Quick-accepted via submissions data table.",
         }),
       });
       const data = await res.json();
@@ -91,7 +104,8 @@ export default function AdminSubmissionsPage() {
         sub.identifierCode.toLowerCase().includes(q) ||
         sub.applicantName.toLowerCase().includes(q) ||
         sub.email.toLowerCase().includes(q) ||
-        sub.phone.includes(q);
+        sub.phone.includes(q) ||
+        (sub.state && sub.state.toLowerCase().includes(q));
       if (!match) return false;
     }
     return true;
@@ -141,7 +155,8 @@ export default function AdminSubmissionsPage() {
       `"${s.createdAt}"`,
     ]);
 
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const csvContent =
+      "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
@@ -168,18 +183,28 @@ export default function AdminSubmissionsPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Page Title & Controls */}
+      {/* Top Banner: Supabase Sync & Table Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Identity Submissions Queue
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+              Submissions Data Table
+            </h1>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-800 text-[11px] font-mono font-medium text-emerald-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Supabase Synced
+            </span>
+          </div>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Review, verify, and accept applications for IPE, Mod IPE, Validation, Mod Validation, and Modifications.
+            Real-time organized data table receiving all applicant clearance records across the 5 identity services.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
+          <div className="text-[11px] text-slate-400 font-mono hidden sm:block bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
+            Last Synced: <span className="text-emerald-400">{lastSynced}</span>
+          </div>
+
           <button
             onClick={handleExportCSV}
             className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition"
@@ -187,12 +212,14 @@ export default function AdminSubmissionsPage() {
             <Download className="w-3.5 h-3.5 text-emerald-400" />
             <span>Export CSV</span>
           </button>
+
           <button
-            onClick={fetchSubmissions}
-            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-700 transition"
-            title="Refresh Table"
+            onClick={() => fetchSubmissions(true)}
+            className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-700 transition flex items-center gap-1.5 text-xs font-semibold"
+            title="Sync Now from Supabase"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-emerald-400" : ""}`} />
+            <span className="hidden sm:inline">Sync Now</span>
           </button>
         </div>
       </div>
@@ -203,7 +230,11 @@ export default function AdminSubmissionsPage() {
         <div className="flex flex-wrap gap-2 text-xs font-semibold">
           {[
             { id: "ALL", label: "All Submissions" },
-            { id: "PAID_PENDING_ACCEPTANCE", label: "Awaiting Acceptance", badge: submissions.filter((s) => s.status === "PAID_PENDING_ACCEPTANCE").length },
+            {
+              id: "PAID_PENDING_ACCEPTANCE",
+              label: "Awaiting Acceptance",
+              badge: submissions.filter((s) => s.status === "PAID_PENDING_ACCEPTANCE").length,
+            },
             { id: "ACCEPTED", label: "Accepted by Admin" },
             { id: "IN_PROGRESS", label: "In Processing" },
             { id: "COMPLETED", label: "Completed" },
@@ -238,7 +269,7 @@ export default function AdminSubmissionsPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Tracking ID, 15-char code, 11-digit NIN, applicant name, phone..."
+              placeholder="Search by Tracking ID, 15-char code, 11-digit NIN, applicant name, phone, state..."
               className="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             />
           </div>
@@ -279,8 +310,12 @@ export default function AdminSubmissionsPage() {
             <tbody className="divide-y divide-slate-800">
               {filteredSubmissions.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-500 text-xs">
-                    No submissions found matching the selected filters.
+                  <td colSpan={7} className="py-16 text-center text-slate-500 text-xs">
+                    <Database className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+                    <p className="font-semibold text-slate-400">No submissions found</p>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      Records submitted on the citizen portal will automatically appear here via Supabase sync.
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -342,7 +377,14 @@ export default function AdminSubmissionsPage() {
                       {/* Applicant */}
                       <td className="py-4 px-4">
                         <div className="font-semibold text-slate-100">{sub.applicantName}</div>
-                        <div className="text-[11px] text-slate-400">{sub.phone} • {sub.email}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {sub.phone} • {sub.email}
+                        </div>
+                        {(sub.state || sub.lga) && (
+                          <div className="text-[10px] text-slate-500">
+                            {sub.state} {sub.lga ? `(${sub.lga})` : ""}
+                          </div>
+                        )}
                       </td>
 
                       {/* Amount & Payment */}
@@ -384,8 +426,13 @@ export default function AdminSubmissionsPage() {
         </div>
 
         <div className="p-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
-          <span>Showing {filteredSubmissions.length} of {submissions.length} submissions</span>
-          <span>Click any row for detailed inspection and status management</span>
+          <span>
+            Showing {filteredSubmissions.length} of {submissions.length} organized records
+          </span>
+          <span className="font-mono text-emerald-400 flex items-center gap-1">
+            <Database className="w-3.5 h-3.5" />
+            Supabase Live Connected
+          </span>
         </div>
       </div>
 

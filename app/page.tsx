@@ -298,7 +298,7 @@ export default function AdminDashboardPage() {
             href="/admin/submissions"
             className="text-xs text-emerald-400 hover:text-emerald-300 font-semibold"
           >
-            Open Full Queue →
+            Open Submissions Data Table →
           </Link>
         </div>
 
