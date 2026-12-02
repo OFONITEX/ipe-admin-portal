@@ -295,7 +295,7 @@ export default function AdminDashboardPage() {
             <p className="text-xs text-slate-400">Click any row to open the administration & review drawer.</p>
           </div>
           <Link
-            href="/admin/submissions"
+            href="/submissions"
             className="text-xs text-emerald-400 hover:text-emerald-300 font-semibold"
           >
             Open Submissions Data Table →

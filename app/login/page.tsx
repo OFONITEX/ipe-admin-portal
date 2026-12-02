@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   Shield,
   Lock,
@@ -349,12 +348,12 @@ export default function AdminLoginPage() {
           )}
 
           <div className="text-center pt-2">
-            <Link
-              href="/"
+            <a
+              href="https://instantipesubmit.com.ng"
               className="text-xs text-slate-500 hover:text-slate-300 transition flex items-center justify-center gap-1"
             >
-              ← Back to Main Dashboard
-            </Link>
+              ← Back to Public Portal
+            </a>
           </div>
         </div>
       </div>
