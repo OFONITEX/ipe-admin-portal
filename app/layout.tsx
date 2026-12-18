@@ -9,7 +9,8 @@ import { Shield, Bell, User, Loader2, Database, ShieldCheck } from "lucide-react
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isLoginPage = pathname === "/login" || pathname === "/admin/login";
+  const normalizedPath = (pathname || "").replace(/\/+$/, "") || "/";
+  const isLoginPage = normalizedPath === "/login" || normalizedPath === "/admin/login";
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);

@@ -13,6 +13,9 @@ export function formatCurrency(amount: number, symbol: string = "₦"): string {
 export function generateTrackingId(serviceType: ServiceType): string {
   let prefix = "SRV";
   switch (serviceType) {
+    case "VERIFICATION":
+      prefix = "VER";
+      break;
     case "IPE":
       prefix = "IPE";
       break;
@@ -44,6 +47,7 @@ export function generatePaymentReference(): string {
 
 /**
  * Validates the identifier code based on service requirement:
+ * - VERIFICATION: 11 digits (NIN number)
  * - IPE: 15 alphanumeric characters (mix of letters and digits)
  * - MOD_IPE: 15 alphanumeric characters (mix of letters and digits)
  * - VALIDATION: 11 digits (NIN number)
@@ -77,8 +81,13 @@ export function validateServiceCode(
     return { isValid: true, message: `Valid 15-character ${label} code`, sanitized };
   }
 
-  // 11-digit numeric services (VALIDATION, MOD_VALIDATION, MODIFICATION)
-  if (serviceType === "VALIDATION" || serviceType === "MOD_VALIDATION" || serviceType === "MODIFICATION") {
+  // 11-digit numeric services (VERIFICATION, VALIDATION, MOD_VALIDATION, MODIFICATION)
+  if (
+    serviceType === "VERIFICATION" ||
+    serviceType === "VALIDATION" ||
+    serviceType === "MOD_VALIDATION" ||
+    serviceType === "MODIFICATION"
+  ) {
     const digitsOnly = sanitized.replace(/\D/g, "");
     if (digitsOnly.length !== 11) {
       return {

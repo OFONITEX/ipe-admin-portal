@@ -6,6 +6,7 @@ import { Submission } from "@/lib/types";
 import { StatusBadge, PaymentBadge } from "@/components/StatusBadge";
 import { AdminSubmissionDrawer } from "@/components/AdminSubmissionDrawer";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { getBrowserSupabaseClient } from "@/lib/supabase-browser";
 import {
   FileCheck,
   Clock,
@@ -27,10 +28,36 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     fetchSubmissions();
+
+    const interval = setInterval(() => {
+      fetchSubmissions(false);
+    }, 5000);
+
+    const supabase = getBrowserSupabaseClient();
+    let channel: any = null;
+    if (supabase) {
+      channel = supabase
+        .channel("admin-overview-realtime")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "ipe_submissions" },
+          () => {
+            fetchSubmissions(false);
+          }
+        )
+        .subscribe();
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (supabase && channel) {
+        supabase.removeChannel(channel);
+      }
+    };
   }, []);
 
-  const fetchSubmissions = async () => {
-    setLoading(true);
+  const fetchSubmissions = async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
       const res = await fetch("/api/submissions");
       const data = await res.json();
@@ -39,7 +66,7 @@ export default function AdminDashboardPage() {
       }
     } catch {
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -81,6 +108,7 @@ export default function AdminDashboardPage() {
     .filter((s) => s.paymentStatus === "PAID")
     .reduce((sum, s) => sum + s.amount, 0);
 
+  const verCount = submissions.filter((s) => s.serviceType === "VERIFICATION").length;
   const ipeCount = submissions.filter((s) => s.serviceType === "IPE").length;
   const modIpeCount = submissions.filter((s) => s.serviceType === "MOD_IPE").length;
   const valCount = submissions.filter((s) => s.serviceType === "VALIDATION").length;
@@ -102,7 +130,7 @@ export default function AdminDashboardPage() {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={fetchSubmissions}
+            onClick={() => fetchSubmissions(true)}
             className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -128,7 +156,7 @@ export default function AdminDashboardPage() {
           </div>
           <div className="flex items-baseline justify-between">
             <span className="text-3xl font-black text-white">{totalCount}</span>
-            <span className="text-xs text-slate-400">All 5 services</span>
+            <span className="text-xs text-slate-400">All 6 services</span>
           </div>
         </div>
 
@@ -169,8 +197,17 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Service Distribution Summary (5 Services) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      {/* Service Distribution Summary (6 Services — Verification First) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="bg-slate-900/90 border border-sky-500/30 p-3.5 rounded-xl space-y-1">
+          <div className="flex items-center justify-between text-sky-400">
+            <ShieldCheck className="w-4 h-4" />
+            <span className="text-lg font-bold text-white">{verCount}</span>
+          </div>
+          <span className="text-xs font-bold text-slate-300 block">NIN Verification</span>
+          <span className="text-[10px] text-slate-500">11 Digits (₦150)</span>
+        </div>
+
         <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl space-y-1">
           <div className="flex items-center justify-between text-emerald-400">
             <ShieldAlert className="w-4 h-4" />
@@ -207,7 +244,7 @@ export default function AdminDashboardPage() {
           <span className="text-[10px] text-slate-500">11 Digits (Post-Mod)</span>
         </div>
 
-        <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl space-y-1 col-span-2 sm:col-span-1">
+        <div className="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl space-y-1">
           <div className="flex items-center justify-between text-amber-400">
             <Sliders className="w-4 h-4" />
             <span className="text-lg font-bold text-white">{modCount}</span>

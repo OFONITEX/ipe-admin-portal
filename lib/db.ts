@@ -18,7 +18,7 @@ function rowToSubmission(row: any): Submission {
     amount: Number(row.amount),
     paymentStatus: row.payment_status || "PENDING",
     paymentReference: row.payment_reference || "",
-    paymentChannel: row.payment_channel || "paystack",
+    paymentChannel: row.payment_channel || "monnify",
     paidAt: row.paid_at || undefined,
     status: row.status || "SUBMITTED",
     adminAccepted: Boolean(row.admin_accepted),
@@ -62,7 +62,9 @@ function submissionToRow(s: Partial<Submission>): any {
 let memorySubmissions: Submission[] = [];
 let memorySettings: PortalSettings = { ...DEFAULT_SETTINGS };
 
-export async function getSubmissions(env?: any): Promise<Submission[]> {
+export async function getSubmissionsWithSource(
+  env?: any
+): Promise<{ items: Submission[]; source: "supabase" | "memory" }> {
   try {
     const supabase = getSupabaseClient(env);
     if (supabase) {
@@ -72,7 +74,7 @@ export async function getSubmissions(env?: any): Promise<Submission[]> {
         .order("created_at", { ascending: false });
 
       if (!error && data) {
-        return data.map(rowToSubmission);
+        return { items: data.map(rowToSubmission), source: "supabase" };
       }
       if (error) {
         console.error("Supabase getSubmissions error:", error.message);
@@ -81,7 +83,12 @@ export async function getSubmissions(env?: any): Promise<Submission[]> {
   } catch (err) {
     console.error("getSubmissions error:", err);
   }
-  return memorySubmissions;
+  return { items: memorySubmissions, source: "memory" };
+}
+
+export async function getSubmissions(env?: any): Promise<Submission[]> {
+  const { items } = await getSubmissionsWithSource(env);
+  return items;
 }
 
 export async function getSubmissionById(idOrTracking: string, env?: any): Promise<Submission | undefined> {
@@ -193,17 +200,22 @@ export async function getSettings(env?: any): Promise<PortalSettings> {
           currency: data.currency || DEFAULT_SETTINGS.currency,
           currencySymbol: data.currency_symbol || DEFAULT_SETTINGS.currencySymbol,
           rates: {
-            ipe: Number(data.rate_ipe) || 550,
-            modIpe: Number(data.rate_mod_ipe) || 2000,
-            validation: Number(data.rate_validation) || 1000,
-            modValidation: Number(data.rate_mod_validation) || 1500,
-            modification: Number(data.rate_modification) || 6500,
+            verification:
+              Number(data.rate_verification) ||
+              Number(env?.RATE_VERIFICATION) ||
+              DEFAULT_SETTINGS.rates.verification,
+            ipe: Number(data.rate_ipe) || Number(env?.RATE_IPE) || 550,
+            modIpe: Number(data.rate_mod_ipe) || Number(env?.RATE_MOD_IPE) || 2000,
+            validation: Number(data.rate_validation) || Number(env?.RATE_VALIDATION) || 1000,
+            modValidation: Number(data.rate_mod_validation) || Number(env?.RATE_MOD_VALIDATION) || 1500,
+            modification: Number(data.rate_modification) || Number(env?.RATE_MODIFICATION) || 6500,
           },
-          paystack: {
-            enabled: DEFAULT_SETTINGS.paystack.enabled,
-            publicKey: data.paystack_public_key || DEFAULT_SETTINGS.paystack.publicKey,
-            secretKey: data.paystack_secret_key || DEFAULT_SETTINGS.paystack.secretKey,
-            testMode: data.paystack_test_mode ?? DEFAULT_SETTINGS.paystack.testMode,
+          monnify: {
+            enabled: DEFAULT_SETTINGS.monnify.enabled,
+            baseUrl: env?.MONNIFY_BASE_URL || DEFAULT_SETTINGS.monnify.baseUrl,
+            apiKey: env?.MONNIFY_API_KEY || DEFAULT_SETTINGS.monnify.apiKey,
+            secretKey: env?.MONNIFY_SECRET_KEY || DEFAULT_SETTINGS.monnify.secretKey,
+            contractCode: env?.MONNIFY_CONTRACT_CODE || DEFAULT_SETTINGS.monnify.contractCode,
           },
         };
       }
@@ -211,7 +223,25 @@ export async function getSettings(env?: any): Promise<PortalSettings> {
   } catch (err) {
     console.error("getSettings error:", err);
   }
-  return memorySettings;
+  return {
+    ...memorySettings,
+    rates: {
+      ...memorySettings.rates,
+      verification: Number(env?.RATE_VERIFICATION) || memorySettings.rates.verification,
+      ipe: Number(env?.RATE_IPE) || memorySettings.rates.ipe,
+      modIpe: Number(env?.RATE_MOD_IPE) || memorySettings.rates.modIpe,
+      validation: Number(env?.RATE_VALIDATION) || memorySettings.rates.validation,
+      modValidation: Number(env?.RATE_MOD_VALIDATION) || memorySettings.rates.modValidation,
+      modification: Number(env?.RATE_MODIFICATION) || memorySettings.rates.modification,
+    },
+    monnify: {
+      ...memorySettings.monnify,
+      baseUrl: env?.MONNIFY_BASE_URL || memorySettings.monnify.baseUrl,
+      apiKey: env?.MONNIFY_API_KEY || memorySettings.monnify.apiKey,
+      secretKey: env?.MONNIFY_SECRET_KEY || memorySettings.monnify.secretKey,
+      contractCode: env?.MONNIFY_CONTRACT_CODE || memorySettings.monnify.contractCode,
+    },
+  };
 }
 
 export async function saveSettings(settings: PortalSettings, env?: any): Promise<PortalSettings> {
@@ -227,14 +257,12 @@ export async function saveSettings(settings: PortalSettings, env?: any): Promise
         support_whatsapp: settings.supportWhatsApp,
         currency: settings.currency,
         currency_symbol: settings.currencySymbol,
+        rate_verification: settings.rates.verification,
         rate_ipe: settings.rates.ipe,
         rate_mod_ipe: settings.rates.modIpe,
         rate_validation: settings.rates.validation,
         rate_mod_validation: settings.rates.modValidation,
         rate_modification: settings.rates.modification,
-        paystack_public_key: settings.paystack?.publicKey,
-        paystack_secret_key: settings.paystack?.secretKey,
-        paystack_test_mode: settings.paystack?.testMode,
         updated_at: new Date().toISOString(),
       });
     }

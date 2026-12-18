@@ -1,4 +1,5 @@
 export type ServiceType = 
+  | "VERIFICATION"
   | "IPE" 
   | "MOD_IPE" 
   | "VALIDATION" 
@@ -54,7 +55,7 @@ export interface Submission {
   amount: number;
   paymentStatus: PaymentStatus;
   paymentReference?: string;
-  paymentChannel?: "paystack" | "bank_transfer" | "demo_simulated";
+  paymentChannel?: "monnify" | "bank_transfer";
   paidAt?: string;
   
   // Submission lifecycle & Admin Actions
@@ -162,17 +163,19 @@ export interface PortalSettings {
   currency: string;
   currencySymbol: string;
   rates: {
+    verification: number;
     ipe: number;
     modIpe: number;
     validation: number;
     modValidation: number;
     modification: number;
   };
-  paystack: {
+  monnify: {
     enabled: boolean;
-    publicKey: string;
+    baseUrl: string;
+    apiKey: string;
     secretKey: string;
-    testMode: boolean;
+    contractCode: string;
   };
 }
 
@@ -185,6 +188,13 @@ export interface ServiceListItem {
 }
 
 export const SERVICES_LIST: ServiceListItem[] = [
+  {
+    type: "VERIFICATION",
+    name: "NIN Verification",
+    codeLabel: "11-Digit NIN Number",
+    placeholder: "e.g. 10293847561",
+    inputFormat: "11 numeric digits",
+  },
   {
     type: "IPE",
     name: "Internal Processing Exception (IPE)",

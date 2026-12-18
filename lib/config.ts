@@ -1,6 +1,20 @@
 import { ServiceConfig, PortalSettings } from "./types";
 
 export const SERVICES: Record<string, ServiceConfig> = {
+  VERIFICATION: {
+    id: "VERIFICATION",
+    name: "NIN Verification",
+    shortDescription: "11-digit NIN identity verification submission.",
+    fullDescription: "Receive and process 11-digit National Identification Number (NIN) verification requests (₦150 fee).",
+    codeLabel: "11-Digit NIN Number",
+    codePlaceholder: "e.g. 10293847561",
+    expectedLength: 11,
+    formatType: "NUMERIC_11",
+    helperText: "Must be exactly 11 numeric digits (0-9).",
+    price: 150,
+    icon: "ShieldCheck",
+    badgeText: "NIN Verification",
+  },
   IPE: {
     id: "IPE",
     name: "Internal Processing Exception (IPE)",
@@ -84,6 +98,7 @@ export const MODIFICATION_SUB_RATES: Record<string, number> = {
 };
 
 export function getServiceRate(serviceType: string, modificationType?: string): number {
+  if (serviceType === "VERIFICATION") return 150;
   if (serviceType === "IPE") return 550;
   if (serviceType === "MOD_IPE") return 2000;
   if (serviceType === "VALIDATION") return 1000;
@@ -99,23 +114,25 @@ export function getServiceRate(serviceType: string, modificationType?: string): 
 
 export const DEFAULT_SETTINGS: PortalSettings = {
   portalName: "InstantIPESubmit",
-  portalTagline: "instantipesubmit.com.ng • Fast-Track IPE, Mod IPE, Validation, Mod Validation & Modifications",
+  portalTagline: "instantipesubmit.com.ng • Fast-Track Verification, IPE, Mod IPE, Validation, Mod Validation & Modifications",
   supportEmail: "support@instantipesubmit.com.ng",
   supportPhone: "+234 (0) 800 433 6848",
   supportWhatsApp: "+2348004336848",
   currency: "NGN",
   currencySymbol: "₦",
   rates: {
+    verification: 150,
     ipe: 550,
     modIpe: 2000,
     validation: 1000,
     modValidation: 1500,
     modification: 6500,
   },
-  paystack: {
+  monnify: {
     enabled: true,
-    publicKey: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || "pk_test_sample_key_identity_portal",
-    secretKey: process.env.PAYSTACK_SECRET_KEY || "sk_test_sample_secret_identity_portal",
-    testMode: true,
+    baseUrl: process.env.MONNIFY_BASE_URL || "https://api.monnify.com",
+    apiKey: process.env.MONNIFY_API_KEY || "",
+    secretKey: process.env.MONNIFY_SECRET_KEY || "",
+    contractCode: process.env.MONNIFY_CONTRACT_CODE || "",
   },
 };

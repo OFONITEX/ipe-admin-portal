@@ -5,6 +5,7 @@ import { Submission, ServiceType } from "@/lib/types";
 import { StatusBadge, PaymentBadge } from "@/components/StatusBadge";
 import { AdminSubmissionDrawer } from "@/components/AdminSubmissionDrawer";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { getBrowserSupabaseClient } from "@/lib/supabase-browser";
 import {
   Search,
   Download,
@@ -22,6 +23,8 @@ export default function AdminSubmissionsPage() {
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastSynced, setLastSynced] = useState<string>("Just now");
+  const [dataSource, setDataSource] = useState<"supabase" | "memory" | "checking">("checking");
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
 
   // Filters
@@ -33,12 +36,35 @@ export default function AdminSubmissionsPage() {
   useEffect(() => {
     fetchSubmissions();
 
-    // Auto-sync polling every 20 seconds to receive incoming applicant data from Supabase
+    // Fast polling fallback (every 5 seconds) in case Realtime publication isn't enabled yet
     const interval = setInterval(() => {
       fetchSubmissions(false);
-    }, 20000);
+    }, 5000);
 
-    return () => clearInterval(interval);
+    // Subscribe to Supabase Realtime postgres_changes on ipe_submissions for instant updates
+    const supabase = getBrowserSupabaseClient();
+    let channel: any = null;
+    if (supabase) {
+      channel = supabase
+        .channel("admin-submissions-realtime")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "ipe_submissions" },
+          () => {
+            fetchSubmissions(false);
+          }
+        )
+        .subscribe((status: string) => {
+          setRealtimeConnected(status === "SUBSCRIBED");
+        });
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (supabase && channel) {
+        supabase.removeChannel(channel);
+      }
+    };
   }, []);
 
   const fetchSubmissions = async (showLoadingSpinner = true) => {
@@ -48,10 +74,12 @@ export default function AdminSubmissionsPage() {
       const data = await res.json();
       if (res.ok && data.success) {
         setSubmissions(data.data);
+        setDataSource(data.source === "supabase" ? "supabase" : "memory");
         const now = new Date();
         setLastSynced(now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
       }
     } catch {
+      setDataSource("memory");
     } finally {
       if (showLoadingSpinner) setLoading(false);
     }
@@ -168,6 +196,8 @@ export default function AdminSubmissionsPage() {
 
   const getServiceBadge = (type: ServiceType) => {
     switch (type) {
+      case "VERIFICATION":
+        return "bg-sky-500/20 text-sky-300 border-sky-500/30";
       case "IPE":
         return "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
       case "MOD_IPE":
@@ -190,13 +220,35 @@ export default function AdminSubmissionsPage() {
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               Submissions Data Table
             </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-800 text-[11px] font-mono font-medium text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Supabase Synced
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-mono font-medium ${
+                dataSource === "supabase"
+                  ? "bg-emerald-950/80 border-emerald-800 text-emerald-400"
+                  : dataSource === "memory"
+                  ? "bg-amber-950/80 border-amber-700 text-amber-300"
+                  : "bg-slate-900 border-slate-700 text-slate-400"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                  dataSource === "supabase"
+                    ? "bg-emerald-400"
+                    : dataSource === "memory"
+                    ? "bg-amber-400"
+                    : "bg-slate-400"
+                }`}
+              />
+              {dataSource === "supabase"
+                ? realtimeConnected
+                  ? "Supabase Live • Realtime"
+                  : "Supabase Live • Auto-Sync"
+                : dataSource === "memory"
+                ? "Offline (Fallback)"
+                : "Checking DB..."}
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Real-time organized data table receiving all applicant clearance records across the 5 identity services.
+            Real-time organized data table receiving all applicant clearance records across all 6 identity services.
           </p>
         </div>
 
@@ -274,14 +326,15 @@ export default function AdminSubmissionsPage() {
             />
           </div>
 
-          {/* Service Dropdown (All 5 Services) */}
+          {/* Service Dropdown (All 6 Services — Verification First) */}
           <div>
             <select
               value={serviceFilter}
               onChange={(e) => setServiceFilter(e.target.value)}
               className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             >
-              <option value="ALL">All Services (5)</option>
+              <option value="ALL">All Services (6)</option>
+              <option value="VERIFICATION">NIN Verification (11 Digits • ₦150)</option>
               <option value="IPE">IPE Clearances (15 Chars)</option>
               <option value="MOD_IPE">Mod IPE (15 Chars)</option>
               <option value="VALIDATION">NIN Validation (11 Digits)</option>
@@ -429,9 +482,17 @@ export default function AdminSubmissionsPage() {
           <span>
             Showing {filteredSubmissions.length} of {submissions.length} organized records
           </span>
-          <span className="font-mono text-emerald-400 flex items-center gap-1">
+          <span
+            className={`font-mono flex items-center gap-1 ${
+              dataSource === "supabase" ? "text-emerald-400" : "text-amber-400"
+            }`}
+          >
             <Database className="w-3.5 h-3.5" />
-            Supabase Live Connected
+            {dataSource === "supabase"
+              ? realtimeConnected
+                ? "Supabase Realtime Connected"
+                : "Supabase Connected (5s Sync)"
+              : "Supabase Offline — Fallback Mode"}
           </span>
         </div>
       </div>
